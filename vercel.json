@@ -21,7 +21,7 @@
       "destination": "/api/app/main"
     },
     {
-      "source": "/((?!api(?:/|$)|docs|openapi\\.json).*)",
+      "source": "/((?!api/|api$|docs$|openapi\\.json$).*)",
       "destination": "/index.html"
     }
   ]
