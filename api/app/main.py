@@ -2,6 +2,7 @@ import os
 import sys
 import uuid
 import logging
+import traceback
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -14,10 +15,6 @@ for _p in [_parent_dir, _current, _root_dir, "/var/task/api", "/var/task/backend
     if _p and _p not in sys.path:
         sys.path.insert(0, _p)
 
-from app.core.config import settings
-from app.core.security_middleware import SecurityHeadersMiddleware, security_logger
-from app.api.v1.router import api_router
-
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("salon_crm")
 
@@ -27,7 +24,7 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(
-    title=settings.PROJECT_NAME,
+    title="Lux Multi-Tenant CRM SaaS",
     description="Multi-tenant Salon CRM SaaS Backend with Hardened RBAC, Rate Limiting, and Bento Analytics",
     version="1.0.0",
     docs_url="/docs",
@@ -35,34 +32,40 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# 1. Custom Security Headers & Rate Limiting Middleware
-app.add_middleware(SecurityHeadersMiddleware)
+_init_error = None
+try:
+    from app.core.config import settings
+    from app.core.security_middleware import SecurityHeadersMiddleware, security_logger
+    from app.api.v1.router import api_router
 
-# 2. Strict CORS policy
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.get_cors_origins(),
-    allow_origin_regex=r"^https://.*\.vercel\.app$",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    max_age=86400
-)
-
-# 3. Global Exception Handler
-@app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception):
-    err_id = uuid.uuid4().hex[:8]
-    security_logger.error(
-        f"INTERNAL SERVER ERROR [ID: {err_id}] | Method: {request.method} | Path: {request.url.path} | Error: {str(exc)}",
-        exc_info=True
-    )
-    return JSONResponse(
-        status_code=500,
-        content={"detail": "An internal server error occurred.", "error_id": err_id, "debug_message": str(exc)}
+    app.title = settings.PROJECT_NAME
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.get_cors_origins(),
+        allow_origin_regex=r"^https://.*\.vercel\.app$",
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        max_age=86400
     )
 
-app.include_router(api_router, prefix=settings.API_V1_STR)
+    @app.exception_handler(Exception)
+    async def global_exception_handler(request: Request, exc: Exception):
+        err_id = uuid.uuid4().hex[:8]
+        security_logger.error(
+            f"INTERNAL SERVER ERROR [ID: {err_id}] | Method: {request.method} | Path: {request.url.path} | Error: {str(exc)}",
+            exc_info=True
+        )
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "An internal server error occurred.", "error_id": err_id, "debug_message": str(exc)}
+        )
+
+    app.include_router(api_router, prefix=settings.API_V1_STR)
+except Exception:
+    _init_error = traceback.format_exc()
+    logger.error(f"Startup import failure:\n{_init_error}")
 
 @app.get("/api", tags=["Health"])
 @app.get("/api/", tags=["Health"])
@@ -71,12 +74,14 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 @app.get("/api/health", tags=["Health"])
 @app.get("/api/v1/health", tags=["Health"])
 async def health_check():
+    if _init_error:
+        return JSONResponse(
+            status_code=500,
+            content={"status": "error", "traceback": _init_error, "sys_path": sys.path}
+        )
     return {
         "status": "healthy",
         "service": settings.PROJECT_NAME,
         "database_target": settings.MYSQL_DB,
         "environment": settings.ENVIRONMENT
     }
-
-# Vercel ASGI handler
-handler = app

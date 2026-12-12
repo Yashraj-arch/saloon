@@ -9,4 +9,4 @@ for p in [_current, _backend_dir, _root_dir, "/var/task/api", "/var/task/backend
     if p and p not in sys.path:
         sys.path.insert(0, p)
 
-from app.main import app, handler
+from app.main import app

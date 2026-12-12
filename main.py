@@ -9,12 +9,4 @@ for _p in [_api_dir, _backend_dir, _current, "/var/task/api", "/var/task/backend
     if _p and _p not in sys.path:
         sys.path.insert(0, _p)
 
-try:
-    from api.app.main import app
-except Exception:
-    try:
-        from app.main import app
-    except Exception:
-        from backend.app.main import app
-
-handler = app
+from app.main import app
