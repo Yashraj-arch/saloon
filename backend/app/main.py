@@ -83,6 +83,9 @@ try:
             "environment": settings.ENVIRONMENT
         }
 
+    # Vercel ASGI handler
+    handler = app
+
 except Exception as fatal_e:
     err_tb = traceback.format_exc()
     from fastapi import FastAPI
@@ -102,3 +105,5 @@ except Exception as fatal_e:
                 "current_dir": _current
             }
         )
+
+    handler = app
