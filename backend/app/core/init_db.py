@@ -5,7 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.core.security import get_password_hash
-from app.models import Tenant, User, Customer, Service, ServiceOption, Bill, BillItem, CustomerAuditLog
+from app.models import (
+    Tenant, User, Customer, Service, ServiceOption, Bill, BillItem,
+    CustomerAuditLog, PreBooking, Notification
+)
 
 async def init_db_data(session: AsyncSession):
     # 1. Check if SuperAdmin exists
@@ -277,5 +280,69 @@ async def init_db_data(session: AsyncSession):
                 final_price=amt
             )
             session.add(pbi)
+
+        # Seed upcoming Advance Pre-Bookings & Initial Notifications
+        today_dt = now.date()
+        bk1 = PreBooking(
+            tenant_id=tenant.id,
+            booking_code=f"BK-{today_dt.strftime('%Y%m%d')}-101A",
+            customer_id=c2.id,
+            customer_name=c2.full_name,
+            customer_phone=c2.phone,
+            service_id=srv3.id,
+            service_name=srv3.name,
+            stylist_id=staff2.id,
+            stylist_name=staff2.full_name,
+            booking_date=today_dt + timedelta(days=1),
+            booking_time="11:30",
+            duration_minutes=60,
+            estimated_price=srv3.base_price,
+            advance_paid=Decimal("500.00"),
+            status="CONFIRMED",
+            notes="Client prefers relaxing lavender towel finish",
+            created_by_user_id=owner.id,
+        )
+        bk2 = PreBooking(
+            tenant_id=tenant.id,
+            booking_code=f"BK-{today_dt.strftime('%Y%m%d')}-102B",
+            customer_id=c1.id,
+            customer_name=c1.full_name,
+            customer_phone=c1.phone,
+            service_id=srv1.id,
+            service_name=srv1.name,
+            stylist_id=staff1.id,
+            stylist_name=staff1.full_name,
+            booking_date=today_dt + timedelta(days=2),
+            booking_time="16:00",
+            duration_minutes=45,
+            estimated_price=srv1.base_price,
+            advance_paid=Decimal("200.00"),
+            status="PENDING",
+            notes="Call 1 hour prior to confirm arrival",
+            created_by_user_id=staff1.id,
+        )
+        session.add_all([bk1, bk2])
+        await session.flush()
+
+        n1 = Notification(
+            tenant_id=tenant.id,
+            target_role="ALL",
+            category="BOOKING",
+            priority="HIGH",
+            title=f"Upcoming Pre-Booking: {c2.full_name}",
+            message=f"{srv3.name} booked for {(today_dt + timedelta(days=1)).isoformat()} at 11:30 with {staff2.full_name} (Advance ₹500).",
+            link_tab="bookings",
+            related_booking_id=bk1.id,
+        )
+        n2 = Notification(
+            tenant_id=tenant.id,
+            target_role="ALL",
+            category="SYSTEM",
+            priority="NORMAL",
+            title="Welcome to Lux Advance Booking & Alerts",
+            message="Sidebar navigation, advance slot reservations, and live salon notifications are active.",
+            link_tab="bookings",
+        )
+        session.add_all([n1, n2])
 
         await session.commit()

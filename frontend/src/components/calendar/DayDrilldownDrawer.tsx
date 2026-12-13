@@ -36,7 +36,7 @@ export const DayDrilldownDrawer: React.FC<DayDrilldownDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-xl h-full bg-white dark:bg-[#0b101b] border-l border-[var(--bento-card-border)] p-6 flex flex-col justify-between overflow-y-auto shadow-2xl transition-colors duration-300">
+      <div className="w-full max-w-xl h-full bg-white dark:bg-[#0b101b] border-l border-[var(--bento-card-border)] p-4 sm:p-6 flex flex-col justify-between overflow-y-auto shadow-2xl transition-colors duration-300">
         {/* Top Header */}
         <div>
           <div className="flex items-center justify-between pb-4 border-b border-[var(--bento-card-border)]">
@@ -78,7 +78,7 @@ export const DayDrilldownDrawer: React.FC<DayDrilldownDrawerProps> = ({
           </div>
 
           {/* Tabs */}
-          <div className="flex gap-2 mt-5 border-b border-[var(--bento-card-border)] pb-2">
+          <div className="flex flex-wrap gap-2 mt-5 border-b border-[var(--bento-card-border)] pb-2">
             <button
               onClick={() => setActiveTab('invoices')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition cursor-pointer ${

@@ -11,7 +11,9 @@ from app.api.v1.endpoints import (
     expenses,
     payroll,
     export,
-    verify
+    verify,
+    bookings,
+    notifications
 )
 
 api_router = APIRouter()
@@ -28,3 +30,5 @@ api_router.include_router(expenses.router)
 api_router.include_router(payroll.router)
 api_router.include_router(export.router)
 api_router.include_router(verify.router)
+api_router.include_router(bookings.router)
+api_router.include_router(notifications.router)

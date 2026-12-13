@@ -1,10 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, Building2, Plus, CreditCard, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
-import type { Tenant } from '../types';
+import type { Tenant, NavSection } from '../types';
 import { api } from '../services/api';
 import { BentoCard } from '../components/bento/BentoCard';
+import { NotificationsSection } from '../components/notifications/NotificationsSection';
 
-export const SuperAdminDashboard: React.FC = () => {
+interface SuperAdminDashboardProps {
+  activeSection: NavSection;
+  onSelectSection: (sec: NavSection) => void;
+  onRefreshShellBadges?: () => void;
+}
+
+export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
+  activeSection,
+  onSelectSection,
+  onRefreshShellBadges
+}) => {
   const [salons, setSalons] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -71,6 +82,16 @@ export const SuperAdminDashboard: React.FC = () => {
   };
 
   const activeSalonsCount = salons.filter((s) => s.is_active && s.subscription_status === 'ACTIVE').length;
+
+  if (activeSection === 'notifications') {
+    return (
+      <NotificationsSection
+        role="SUPER_ADMIN"
+        onNavigateSection={onSelectSection}
+        onRefreshShellBadges={onRefreshShellBadges}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -252,8 +273,8 @@ export const SuperAdminDashboard: React.FC = () => {
 
       {/* Provision New Salon Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-white/10 rounded-3xl p-6 shadow-2xl animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-lg bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl animate-fade-in max-h-[90vh] overflow-y-auto">
             <h3 className="text-xl font-bold text-[var(--text-main)] font-['Outfit']">
               Provision New Salon Tenant
             </h3>
@@ -274,7 +295,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[var(--text-muted)]">Owner Full Name *</label>
                   <input
@@ -311,7 +332,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[var(--text-muted)]">Subscription Plan</label>
                   <select

@@ -182,6 +182,7 @@ class BillCreate(BaseModel):
     discount_amount: Decimal = Field(Decimal("0.00"), ge=0)
     payment_method: str = Field("CASH", pattern="^(?i)(CASH|UPI|CARD|SPLIT)$")
     notes: Optional[str] = Field(None, max_length=500)
+    booking_id: Optional[int] = Field(None, ge=1)
 
 class BillItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -307,4 +308,97 @@ class VerifiedInvoiceResponse(BaseModel):
     status: str
     items: List[BillItemResponse] = []
     is_verified: bool = True
+
+
+# ----------------- Advance Pre-Bookings -----------------
+class PreBookingCreate(BaseModel):
+    customer_id: Optional[int] = Field(None, ge=1)
+    customer_name: Optional[str] = Field(None, min_length=2, max_length=150)
+    customer_phone: Optional[str] = Field(None, pattern=r"^[0-9+\s\-()]{7,25}$")
+    service_id: int = Field(..., ge=1)
+    stylist_id: Optional[int] = Field(None, ge=1)
+    booking_date: date
+    booking_time: str = Field(..., pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    advance_paid: Decimal = Field(Decimal("0.00"), ge=0, le=1000000)
+    status: str = Field("CONFIRMED", pattern="^(?i)(PENDING|CONFIRMED)$")
+    notes: Optional[str] = Field(None, max_length=1000)
+
+
+class PreBookingUpdate(BaseModel):
+    stylist_id: Optional[int] = Field(None, ge=1)
+    booking_date: Optional[date] = None
+    booking_time: Optional[str] = Field(None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    advance_paid: Optional[Decimal] = Field(None, ge=0, le=1000000)
+    status: Optional[str] = Field(None, pattern="^(?i)(PENDING|CONFIRMED|CHECKED_IN|COMPLETED|CANCELLED|NO_SHOW)$")
+    notes: Optional[str] = Field(None, max_length=1000)
+
+
+class PreBookingResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    tenant_id: int
+    booking_code: str
+    customer_id: Optional[int] = None
+    customer_name: str
+    customer_phone: str
+    service_id: Optional[int] = None
+    service_name: str
+    stylist_id: Optional[int] = None
+    stylist_name: Optional[str] = None
+    booking_date: date
+    booking_time: str
+    duration_minutes: int
+    estimated_price: Decimal
+    advance_paid: Decimal
+    status: str
+    notes: Optional[str] = None
+    created_at: datetime
+
+
+class BookingStylistOption(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    full_name: str
+    role: str
+    is_active: bool
+
+
+class UpcomingBookingsSummary(BaseModel):
+    today_count: int
+    upcoming_7d_count: int
+    pending_count: int
+    confirmed_count: int
+    checked_in_count: int
+    total_advance_held: Decimal
+    next_bookings: List[PreBookingResponse] = []
+
+
+# ----------------- Notifications -----------------
+class NotificationCreate(BaseModel):
+    target_role: str = Field("ALL", pattern="^(?i)(ALL|SALON_OWNER|STAFF|SUPER_ADMIN)$")
+    category: str = Field("SYSTEM", pattern="^(?i)(BOOKING|REMINDER|BILLING|ATTENDANCE|SYSTEM)$")
+    priority: str = Field("NORMAL", pattern="^(?i)(LOW|NORMAL|HIGH|URGENT)$")
+    title: str = Field(..., min_length=2, max_length=160)
+    message: str = Field(..., min_length=2, max_length=2000)
+    link_tab: Optional[str] = Field(None, max_length=60)
+
+
+class NotificationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    tenant_id: Optional[int] = None
+    target_role: str
+    category: str
+    priority: str
+    title: str
+    message: str
+    link_tab: Optional[str] = None
+    related_booking_id: Optional[int] = None
+    is_read: bool
+    created_at: datetime
+
+
+class NotificationUnreadCount(BaseModel):
+    unread_count: int
+
 

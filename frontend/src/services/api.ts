@@ -12,7 +12,12 @@ import type {
   AttendanceRecord,
   Expense,
   StylistPayrollSummary,
-  VerifiedInvoice
+  VerifiedInvoice,
+  PreBooking,
+  BookingStylistOption,
+  UpcomingBookingsSummary,
+  AppNotification,
+  BookingStatus
 } from '../types';
 
 const BASE_URL = '/api/v1';
@@ -193,6 +198,7 @@ export const api = {
       discount_amount?: number;
       payment_method?: string;
       notes?: string;
+      booking_id?: number;
     }) => request<Bill>('/billing', {
       method: 'POST',
       body: JSON.stringify(data)
@@ -286,5 +292,83 @@ export const api = {
 
   verify: {
     get: (invoiceNumber: string) => request<VerifiedInvoice>(`/verify/${encodeURIComponent(invoiceNumber.trim())}`)
+  },
+
+  bookings: {
+    list: (filters?: { status?: string; search?: string; date_from?: string; date_to?: string }) => {
+      const params = new URLSearchParams();
+      if (filters?.status && filters.status !== 'ALL') params.append('status', filters.status);
+      if (filters?.search) params.append('search', filters.search);
+      if (filters?.date_from) params.append('date_from', filters.date_from);
+      if (filters?.date_to) params.append('date_to', filters.date_to);
+      const qs = params.toString();
+      return request<PreBooking[]>(`/bookings/${qs ? `?${qs}` : ''}`);
+    },
+    upcomingSummary: () => request<UpcomingBookingsSummary>('/bookings/upcoming-summary'),
+    stylists: () => request<BookingStylistOption[]>('/bookings/stylists'),
+    create: (data: {
+      customer_id?: number;
+      customer_name?: string;
+      customer_phone?: string;
+      service_id: number;
+      stylist_id?: number | null;
+      booking_date: string;
+      booking_time: string;
+      advance_paid?: number;
+      status?: 'PENDING' | 'CONFIRMED';
+      notes?: string;
+    }) =>
+      request<PreBooking>('/bookings/', {
+        method: 'POST',
+        body: JSON.stringify(data)
+      }),
+    update: (
+      bookingId: number,
+      data: {
+        stylist_id?: number | null;
+        booking_date?: string;
+        booking_time?: string;
+        advance_paid?: number;
+        status?: BookingStatus;
+        notes?: string;
+      }
+    ) =>
+      request<PreBooking>(`/bookings/${bookingId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data)
+      }),
+    delete: (bookingId: number) =>
+      request<void>(`/bookings/${bookingId}`, {
+        method: 'DELETE'
+      })
+  },
+
+  notifications: {
+    list: (unreadOnly = false, category?: string) => {
+      const params = new URLSearchParams();
+      if (unreadOnly) params.append('unread_only', 'true');
+      if (category && category !== 'ALL') params.append('category', category);
+      const qs = params.toString();
+      return request<AppNotification[]>(`/notifications/${qs ? `?${qs}` : ''}`);
+    },
+    unreadCount: () => request<{ unread_count: number }>('/notifications/unread-count'),
+    syncReminders: () => request<AppNotification[]>('/notifications/sync-reminders', { method: 'POST' }),
+    create: (data: {
+      target_role: 'ALL' | 'SALON_OWNER' | 'STAFF' | 'SUPER_ADMIN';
+      category?: string;
+      priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+      title: string;
+      message: string;
+      link_tab?: string;
+    }) =>
+      request<AppNotification>('/notifications/', {
+        method: 'POST',
+        body: JSON.stringify(data)
+      }),
+    markRead: (notificationId: number) =>
+      request<AppNotification>(`/notifications/${notificationId}/read`, { method: 'PATCH' }),
+    markAllRead: () => request<{ status: string }>('/notifications/mark-all-read', { method: 'POST' }),
+    delete: (notificationId: number) =>
+      request<void>(`/notifications/${notificationId}`, { method: 'DELETE' })
   }
 };

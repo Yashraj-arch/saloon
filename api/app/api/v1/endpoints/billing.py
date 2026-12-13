@@ -10,7 +10,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
 from app.core.security_middleware import sanitize_input, security_logger
-from app.models import Bill, BillItem, Customer, Service, ServiceOption, User
+from app.models import Bill, BillItem, Customer, Service, ServiceOption, User, PreBooking, Notification
 from app.schemas import BillCreate, BillResponse, BillItemResponse
 from app.api.deps import require_staff_or_owner
 
@@ -140,6 +140,30 @@ async def create_bill(
             final_price=item_data["final_price"]
         )
         db.add(b_item)
+
+    # Link & complete pre-booking if checked out from advance bookings
+    if bill_in.booking_id:
+        bk_res = await db.execute(
+            select(PreBooking).where(
+                PreBooking.id == bill_in.booking_id,
+                PreBooking.tenant_id == user.tenant_id,
+            )
+        )
+        linked_booking = bk_res.scalar_one_or_none()
+        if linked_booking:
+            linked_booking.status = "COMPLETED"
+
+    # Notify Owner of new POS checkout
+    bill_notif = Notification(
+        tenant_id=user.tenant_id,
+        target_role="SALON_OWNER",
+        category="BILLING",
+        priority="NORMAL",
+        title=f"Invoice {bill.invoice_number} • ₹{total}",
+        message=f"Checkout completed for {customer.full_name} via {pay_method}.",
+        link_tab="overview",
+    )
+    db.add(bill_notif)
 
     await db.commit()
 

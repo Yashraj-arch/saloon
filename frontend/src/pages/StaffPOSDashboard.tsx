@@ -19,11 +19,25 @@ import {
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import QRCode from 'qrcode';
-import type { Customer, Service, Bill, SelectedOption, AttendanceRecord } from '../types';
+import type { Customer, Service, Bill, SelectedOption, AttendanceRecord, NavSection, PreBooking } from '../types';
 import { api } from '../services/api';
+import { PreBookingsSection } from '../components/bookings/PreBookingsSection';
+import { NotificationsSection } from '../components/notifications/NotificationsSection';
 
-export const StaffPOSDashboard: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'pos' | 'customers' | 'history'>('pos');
+interface StaffPOSDashboardProps {
+  activeSection: NavSection;
+  onSelectSection: (sec: NavSection) => void;
+  onRefreshShellBadges?: () => void;
+}
+
+export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
+  activeSection,
+  onSelectSection,
+  onRefreshShellBadges
+}) => {
+  const activeTab: 'pos' | 'customers' | 'history' =
+    activeSection === 'customers' || activeSection === 'history' ? activeSection : 'pos';
+  const [linkedBookingId, setLinkedBookingId] = useState<number | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [recentBills, setRecentBills] = useState<Bill[]>([]);
@@ -355,14 +369,17 @@ export const StaffPOSDashboard: React.FC = () => {
           selected_options: item.selectedOptions
         })),
         discount_amount: discountAmount,
-        payment_method: paymentMethod
+        payment_method: paymentMethod,
+        ...(linkedBookingId ? { booking_id: linkedBookingId } : {})
       };
 
       const bill = await api.billing.create(payload);
       setReceiptBill(bill);
       setCartItems([]);
       setDiscountAmount(0);
+      setLinkedBookingId(null);
       loadData();
+      onRefreshShellBadges?.();
     } catch (err: any) {
       alert(err.message || 'Error processing billing');
     } finally {
@@ -371,6 +388,41 @@ export const StaffPOSDashboard: React.FC = () => {
   };
 
   const selectedCustObj = customers.find((c) => c.id === selectedCustomerId);
+
+  const handleConvertBookingToPOS = (bk: PreBooking) => {
+    if (bk.customer_id) {
+      setSelectedCustomerId(bk.customer_id);
+    }
+    const matchedSrv = services.find((s) => s.id === bk.service_id);
+    if (matchedSrv) {
+      handleAddToCart(matchedSrv);
+    }
+    if (Number(bk.advance_paid) > 0) {
+      setDiscountAmount(Number(bk.advance_paid));
+    }
+    setLinkedBookingId(bk.id);
+    onSelectSection('pos');
+  };
+
+  if (activeSection === 'bookings') {
+    return (
+      <PreBookingsSection
+        role="STAFF"
+        onRefreshShellBadges={onRefreshShellBadges}
+        onConvertToPOS={handleConvertBookingToPOS}
+      />
+    );
+  }
+
+  if (activeSection === 'notifications') {
+    return (
+      <NotificationsSection
+        role="STAFF"
+        onNavigateSection={onSelectSection}
+        onRefreshShellBadges={onRefreshShellBadges}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -381,16 +433,16 @@ export const StaffPOSDashboard: React.FC = () => {
             <span className="p-2 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
               <Scissors className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl font-black text-[var(--text-main)] font-['Outfit']">
-              Staff
+            <h1 className="text-xl sm:text-2xl font-black text-[var(--text-main)] font-['Outfit']">
+              Front Desk & POS
             </h1>
           </div>
           <p className="text-xs text-[var(--text-muted)] mt-1">
-            Register clients, select services + modifiers (hairwash/shampoo), and generate invoices.
+            Register clients, select services + modifiers, manage advance pre-bookings, and generate invoices.
           </p>
 
           {/* Stylist Attendance Shift Widget (Phase 2) */}
-          <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-sky-500/5 dark:bg-white/[0.03] border border-[var(--bento-card-border)] text-xs">
+          <div className="mt-3 inline-flex flex-wrap items-center gap-2 px-3 py-2 rounded-2xl bg-sky-500/5 dark:bg-white/[0.03] border border-[var(--bento-card-border)] text-xs">
             <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
             <span className="text-[var(--text-muted)] font-medium">Floor Shift:</span>
             <span
@@ -436,37 +488,20 @@ export const StaffPOSDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Tab switch */}
-        <div className="flex items-center gap-1.5 bg-[var(--bg-card)] p-1.5 rounded-2xl border border-[var(--bento-card-border)] shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => setActiveTab('pos')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl transition ${
-              activeTab === 'pos'
-                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/25'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
+            type="button"
+            onClick={() => onSelectSection('bookings')}
+            className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
           >
-            Live POS Checkout
+            Advance Bookings
           </button>
           <button
-            onClick={() => setActiveTab('customers')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl transition ${
-              activeTab === 'customers'
-                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/25'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
+            type="button"
+            onClick={() => onSelectSection('customers')}
+            className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-[var(--text-main)] border border-[var(--bento-card-border)] text-xs font-bold transition cursor-pointer"
           >
-            Customer CRM ({customers.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('history')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl transition ${
-              activeTab === 'history'
-                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/25'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
-          >
-            Recent Invoices
+            Clients ({customers.length})
           </button>
         </div>
       </div>
@@ -563,6 +598,18 @@ export const StaffPOSDashboard: React.FC = () => {
 
               {/* Items in Cart */}
               <div className="mt-4">
+                {linkedBookingId && (
+                  <div className="mb-2.5 p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-300 font-bold">
+                    <span>Fulfilling Advance Pre-Booking #{linkedBookingId}</span>
+                    <button
+                      type="button"
+                      onClick={() => setLinkedBookingId(null)}
+                      className="text-xs px-1.5 py-0.5 rounded hover:bg-emerald-500/20 cursor-pointer"
+                    >
+                      Unlink
+                    </button>
+                  </div>
+                )}
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
                   Order Items ({cartItems.length})
                 </h4>
@@ -705,21 +752,21 @@ export const StaffPOSDashboard: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="relative">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:flex-initial">
                 <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Search name or phone..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs text-[var(--text-main)] outline-none w-48 sm:w-64 focus:border-sky-500"
+                  className="pl-8 pr-3 py-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs text-[var(--text-main)] outline-none w-full sm:w-64 focus:border-sky-500"
                 />
               </div>
 
               <button
                 onClick={() => setShowAddCustomerModal(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-md shadow-sky-600/25 transition"
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-md shadow-sky-600/25 transition"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 Add Customer
@@ -819,8 +866,8 @@ export const StaffPOSDashboard: React.FC = () => {
 
       {/* Mandatory Soft-Delete Customer Modal */}
       {deleteCustomerTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="w-full max-w-md bg-white dark:bg-[#0c121e] border border-rose-500/30 rounded-3xl p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+          <div className="w-full max-w-md bg-white dark:bg-[#0c121e] border border-rose-500/30 rounded-3xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center gap-3 text-rose-500 mb-2">
               <AlertTriangle className="w-6 h-6" />
               <h3 className="text-lg font-bold text-[var(--text-main)] font-['Outfit']">
@@ -875,8 +922,8 @@ export const StaffPOSDashboard: React.FC = () => {
 
       {/* Add Customer Modal */}
       {showAddCustomerModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-white/10 rounded-3xl p-6 shadow-2xl animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-md bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl animate-fade-in max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-bold text-[var(--text-main)] font-['Outfit']">
               Register New Customer
             </h3>
@@ -894,7 +941,7 @@ export const StaffPOSDashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[var(--text-muted)]">Phone *</label>
                   <input
@@ -964,8 +1011,8 @@ export const StaffPOSDashboard: React.FC = () => {
 
       {/* Invoice Receipt Modal */}
       {receiptBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-white/10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+          <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-white/10 max-h-[92vh] overflow-y-auto">
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-white/10">
               <span className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
@@ -1096,8 +1143,8 @@ export const StaffPOSDashboard: React.FC = () => {
 
       {/* WhatsApp Custom Share Modal (Phase 2 - Zero External APIs) */}
       {showWhatsAppModal && receiptBill && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in font-sans">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-white/10 space-y-4">
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4 animate-fade-in font-sans">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-white/10 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/10">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold">

@@ -178,3 +178,71 @@ export interface VerifiedInvoice {
   is_verified: boolean;
 }
 
+export type NavSection =
+  | 'overview'
+  | 'pos'
+  | 'bookings'
+  | 'notifications'
+  | 'services'
+  | 'staff'
+  | 'customers'
+  | 'history'
+  | 'expenses'
+  | 'audit'
+  | 'salons'
+  | 'rules';
+
+export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+
+export interface PreBooking {
+  id: number;
+  tenant_id: number;
+  booking_code: string;
+  customer_id?: number | null;
+  customer_name: string;
+  customer_phone: string;
+  service_id?: number | null;
+  service_name: string;
+  stylist_id?: number | null;
+  stylist_name?: string | null;
+  booking_date: string; // YYYY-MM-DD
+  booking_time: string; // HH:MM
+  duration_minutes: number;
+  estimated_price: number;
+  advance_paid: number;
+  status: BookingStatus;
+  notes?: string | null;
+  created_at: string;
+}
+
+export interface BookingStylistOption {
+  id: number;
+  full_name: string;
+  role: string;
+  is_active: boolean;
+}
+
+export interface UpcomingBookingsSummary {
+  today_count: number;
+  upcoming_7d_count: number;
+  pending_count: number;
+  confirmed_count: number;
+  checked_in_count: number;
+  total_advance_held: number;
+  next_bookings: PreBooking[];
+}
+
+export interface AppNotification {
+  id: number;
+  tenant_id?: number | null;
+  target_role: string;
+  category: 'BOOKING' | 'REMINDER' | 'BILLING' | 'ATTENDANCE' | 'SYSTEM';
+  priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+  title: string;
+  message: string;
+  link_tab?: string | null;
+  related_booking_id?: number | null;
+  is_read: boolean;
+  created_at: string;
+}
+

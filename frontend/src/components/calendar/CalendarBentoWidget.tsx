@@ -71,9 +71,9 @@ export const CalendarBentoWidget: React.FC<CalendarBentoWidgetProps> = ({
   const totalMonthBills = monthData.reduce((acc, d) => acc + d.bills_count, 0);
 
   return (
-    <div className="bento-card p-6 flex flex-col gap-4">
+    <div className="bento-card p-3.5 sm:p-6 flex flex-col gap-4">
       {/* Header with Title & Year/Month selectors */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--bento-card-border)] pb-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[var(--bento-card-border)] pb-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="p-2 rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400 border border-sky-500/25">
@@ -162,10 +162,10 @@ export const CalendarBentoWidget: React.FC<CalendarBentoWidgetProps> = ({
       </div>
 
       {/* Calendar Day Grid */}
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
         {/* Leading blanks */}
         {Array.from({ length: firstDayOfWeek }).map((_, i) => (
-          <div key={`blank-${i}`} className="h-16 rounded-xl bg-sky-500/[0.02] dark:bg-white/[0.01]" />
+          <div key={`blank-${i}`} className="h-13 sm:h-16 rounded-xl bg-sky-500/[0.02] dark:bg-white/[0.01]" />
         ))}
 
         {/* Days of month */}
@@ -193,10 +193,10 @@ export const CalendarBentoWidget: React.FC<CalendarBentoWidgetProps> = ({
             <button
               key={dayItem.date}
               onClick={() => onSelectDate(dayItem.date)}
-              className={`h-16 rounded-xl border p-1.5 flex flex-col justify-between items-start transition relative group text-left cursor-pointer ${badgeStyle}`}
+              className={`h-13 sm:h-16 rounded-xl border p-1 sm:p-1.5 flex flex-col justify-between items-start transition relative group text-left cursor-pointer ${badgeStyle}`}
             >
               <div className="flex items-center justify-between w-full">
-                <span className={`text-xs font-bold ${isToday ? 'px-1.5 py-0.5 rounded-full bg-sky-600 text-white' : ''}`}>
+                <span className={`text-[10px] sm:text-xs font-bold ${isToday ? 'px-1.5 py-0.5 rounded-full bg-sky-600 text-white' : ''}`}>
                   {dayNum}
                 </span>
                 {hasRevenue && (
@@ -206,10 +206,10 @@ export const CalendarBentoWidget: React.FC<CalendarBentoWidgetProps> = ({
 
               {hasRevenue ? (
                 <div className="w-full truncate">
-                  <p className="text-[11px] font-extrabold truncate text-[var(--text-main)]">
+                  <p className="text-[9px] sm:text-[11px] font-extrabold truncate text-[var(--text-main)]">
                     ₹{Number(dayItem.total_revenue).toLocaleString()}
                   </p>
-                  <p className="text-[9px] opacity-70 truncate">
+                  <p className="hidden sm:block text-[9px] opacity-70 truncate">
                     {dayItem.bills_count} bills
                   </p>
                 </div>

@@ -32,6 +32,8 @@ class Tenant(Base):
     bills = relationship("Bill", back_populates="tenant", cascade="all, delete-orphan")
     attendances = relationship("StylistAttendance", back_populates="tenant", cascade="all, delete-orphan")
     expenses = relationship("Expense", back_populates="tenant", cascade="all, delete-orphan")
+    pre_bookings = relationship("PreBooking", back_populates="tenant", cascade="all, delete-orphan")
+    notifications = relationship("Notification", back_populates="tenant", cascade="all, delete-orphan")
 
 
 class User(Base):
@@ -201,4 +203,53 @@ class Expense(Base):
 
     # Relationships
     tenant = relationship("Tenant", back_populates="expenses")
+
+
+class PreBooking(Base):
+    __tablename__ = "pre_bookings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    booking_code = Column(String(60), unique=True, index=True, nullable=False)
+    customer_id = Column(Integer, ForeignKey("customers.id", ondelete="SET NULL"), nullable=True, index=True)
+    customer_name = Column(String(150), nullable=False)
+    customer_phone = Column(String(50), nullable=False, index=True)
+    service_id = Column(Integer, ForeignKey("services.id", ondelete="SET NULL"), nullable=True)
+    service_name = Column(String(150), nullable=False)
+    stylist_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    stylist_name = Column(String(120), nullable=True)
+
+    booking_date = Column(Date, nullable=False, index=True)
+    booking_time = Column(String(10), nullable=False)  # HH:MM (24h)
+    duration_minutes = Column(Integer, default=45, nullable=False)
+    estimated_price = Column(Numeric(10, 2), default=0.00, nullable=False)
+    advance_paid = Column(Numeric(10, 2), default=0.00, nullable=False)
+    status = Column(String(30), default="CONFIRMED", nullable=False, index=True)  # PENDING, CONFIRMED, CHECKED_IN, COMPLETED, CANCELLED, NO_SHOW
+    notes = Column(Text, nullable=True)
+    created_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=utcnow)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
+
+    # Relationships
+    tenant = relationship("Tenant", back_populates="pre_bookings")
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=True, index=True)
+    target_role = Column(String(50), default="ALL", nullable=False, index=True)  # ALL, SALON_OWNER, STAFF, SUPER_ADMIN
+    category = Column(String(50), default="BOOKING", nullable=False, index=True)  # BOOKING, REMINDER, BILLING, ATTENDANCE, SYSTEM
+    priority = Column(String(20), default="NORMAL", nullable=False)  # LOW, NORMAL, HIGH, URGENT
+    title = Column(String(160), nullable=False)
+    message = Column(Text, nullable=False)
+    link_tab = Column(String(60), nullable=True)
+    related_booking_id = Column(Integer, nullable=True)
+    is_read = Column(Boolean, default=False, nullable=False, index=True)
+    created_at = Column(DateTime, default=utcnow, index=True)
+
+    # Relationships
+    tenant = relationship("Tenant", back_populates="notifications")
+
 

@@ -311,3 +311,95 @@ async def test_phase_2_endpoints():
         del_exp = await client.delete(f"/api/v1/expenses/{exp_id}", headers=owner_headers)
         assert del_exp.status_code == 204
 
+
+@pytest.mark.asyncio
+async def test_bookings_and_notifications():
+    from datetime import date, timedelta
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        owner_res = await client.post("/api/v1/auth/login", json={"username": "owner", "password": "owner"})
+        assert owner_res.status_code == 200
+        owner_headers = {"Authorization": f"Bearer {owner_res.json()['access_token']}"}
+
+        staff_res = await client.post("/api/v1/auth/login", json={"username": "staff", "password": "staff"})
+        assert staff_res.status_code == 200
+        staff_headers = {"Authorization": f"Bearer {staff_res.json()['access_token']}"}
+
+        # 1. Fetch services and stylists
+        srvs = (await client.get("/api/v1/services", headers=staff_headers)).json()
+        assert len(srvs) > 0
+        stylists = (await client.get("/api/v1/bookings/stylists", headers=staff_headers)).json()
+        assert len(stylists) > 0
+
+        future_day = (date.today() + timedelta(days=5)).isoformat()
+
+        # 2. Reject past date
+        past_day = (date.today() - timedelta(days=1)).isoformat()
+        bad_bk = await client.post("/api/v1/bookings/", json={
+            "customer_name": "Past Test",
+            "customer_phone": "+91 90000 11111",
+            "service_id": srvs[0]["id"],
+            "booking_date": past_day,
+            "booking_time": "10:00"
+        }, headers=staff_headers)
+        assert bad_bk.status_code == 400
+
+        # 3. Create valid advance booking with stylist
+        bk_res = await client.post("/api/v1/bookings/", json={
+            "customer_name": "Advance Guest <script>xss</script>",
+            "customer_phone": "+91 90000 22222",
+            "service_id": srvs[0]["id"],
+            "stylist_id": stylists[0]["id"],
+            "booking_date": future_day,
+            "booking_time": "15:00",
+            "advance_paid": 300.00,
+            "status": "CONFIRMED",
+            "notes": "Window seat"
+        }, headers=staff_headers)
+        assert bk_res.status_code == 201
+        bk_data = bk_res.json()
+        assert "&lt;script&gt;" in bk_data["customer_name"]
+        bk_id = bk_data["id"]
+
+        # 4. Stylist slot overlap returns 409 Conflict
+        dup_res = await client.post("/api/v1/bookings/", json={
+            "customer_name": "Overlap Client",
+            "customer_phone": "+91 90000 33333",
+            "service_id": srvs[0]["id"],
+            "stylist_id": stylists[0]["id"],
+            "booking_date": future_day,
+            "booking_time": "15:10",
+            "status": "CONFIRMED"
+        }, headers=staff_headers)
+        assert dup_res.status_code == 409
+
+        # 5. Summary & Notifications auto-generated
+        sum_res = await client.get("/api/v1/bookings/upcoming-summary", headers=owner_headers)
+        assert sum_res.status_code == 200
+        assert sum_res.json()["upcoming_7d_count"] >= 1
+
+        notifs_res = await client.get("/api/v1/notifications/", headers=owner_headers)
+        assert notifs_res.status_code == 200
+        created_notifs = [n for n in notifs_res.json() if n.get("related_booking_id") == bk_id]
+        assert len(created_notifs) >= 1
+
+        unread_res = await client.get("/api/v1/notifications/unread-count", headers=owner_headers)
+        assert unread_res.status_code == 200
+        assert unread_res.json()["unread_count"] >= 1
+
+        # 6. Staff cannot broadcast system alert (Owner-only -> 403)
+        forbid_notif = await client.post("/api/v1/notifications/", json={
+            "target_role": "ALL",
+            "category": "SYSTEM",
+            "priority": "HIGH",
+            "title": "Unauthorized Broadcast",
+            "message": "Should fail for staff"
+        }, headers=staff_headers)
+        assert forbid_notif.status_code == 403
+
+        # 7. Clean up created booking and notifications
+        for n in created_notifs:
+            await client.delete(f"/api/v1/notifications/{n['id']}", headers=owner_headers)
+        del_bk = await client.delete(f"/api/v1/bookings/{bk_id}", headers=staff_headers)
+        assert del_bk.status_code == 204
+
+

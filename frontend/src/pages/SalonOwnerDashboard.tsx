@@ -23,13 +23,25 @@ import {
   ResponsiveContainer
 } from 'recharts';
 
-import type { RevenueSummary, Service, User, Customer, Expense, StylistPayrollSummary } from '../types';
+import type { RevenueSummary, Service, User, Customer, Expense, StylistPayrollSummary, NavSection } from '../types';
 import { api } from '../services/api';
 import { BentoCard } from '../components/bento/BentoCard';
 import { CalendarBentoWidget } from '../components/calendar/CalendarBentoWidget';
 import { DayDrilldownDrawer } from '../components/calendar/DayDrilldownDrawer';
+import { PreBookingsSection } from '../components/bookings/PreBookingsSection';
+import { NotificationsSection } from '../components/notifications/NotificationsSection';
 
-export const SalonOwnerDashboard: React.FC = () => {
+interface SalonOwnerDashboardProps {
+  activeSection: NavSection;
+  onSelectSection: (sec: NavSection) => void;
+  onRefreshShellBadges?: () => void;
+}
+
+export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
+  activeSection,
+  onSelectSection,
+  onRefreshShellBadges
+}) => {
   const [summary, setSummary] = useState<RevenueSummary | null>(null);
   const [chartPeriod, setChartPeriod] = useState<'week' | 'month' | 'year'>('week');
   const [chartData, setChartData] = useState<{ label: string; revenue: number }[]>([]);
@@ -42,8 +54,13 @@ export const SalonOwnerDashboard: React.FC = () => {
   // Selected date for the 1921-2099 drilldown drawer
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  // Active view tab in owner dashboard
-  const [activeTab, setActiveTab] = useState<'overview' | 'services' | 'staff' | 'expenses' | 'audit'>('overview');
+  const activeTab =
+    activeSection === 'services' ||
+    activeSection === 'staff' ||
+    activeSection === 'expenses' ||
+    activeSection === 'audit'
+      ? activeSection
+      : 'overview';
 
   // Modals
   const [showAddServiceModal, setShowAddServiceModal] = useState(false);
@@ -201,72 +218,58 @@ export const SalonOwnerDashboard: React.FC = () => {
     }
   };
 
+  if (activeSection === 'bookings') {
+    return (
+      <PreBookingsSection
+        role="SALON_OWNER"
+        onRefreshShellBadges={onRefreshShellBadges}
+      />
+    );
+  }
+
+  if (activeSection === 'notifications') {
+    return (
+      <NotificationsSection
+        role="SALON_OWNER"
+        onNavigateSection={onSelectSection}
+        onRefreshShellBadges={onRefreshShellBadges}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Top Owner Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <span className="p-2 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
               <Sparkles className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl font-black text-[var(--text-main)] font-['Outfit']">
-              owner
+            <h1 className="text-xl sm:text-2xl font-black text-[var(--text-main)] font-['Outfit']">
+              Owner Command Center
             </h1>
           </div>
+          <p className="text-xs text-[var(--text-muted)] mt-1">
+            Real-time gross & net P&L, 1921–2099 revenue calendar, staff payroll, and governance vault.
+          </p>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex items-center gap-1.5 bg-[var(--bg-card)] p-1.5 rounded-2xl border border-[var(--bento-card-border)] shadow-sm">
+        {/* Quick Section Shortcuts for Mobile & Desktop */}
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => setActiveTab('overview')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl transition ${
-              activeTab === 'overview'
-                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/25'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
+            type="button"
+            onClick={() => onSelectSection('bookings')}
+            className="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
           >
-            Analytics
+            Advance Bookings
           </button>
           <button
-            onClick={() => setActiveTab('services')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl transition ${
-              activeTab === 'services'
-                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/25'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
+            type="button"
+            onClick={() => onSelectSection('expenses')}
+            className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-[var(--text-main)] border border-[var(--bento-card-border)] text-xs font-bold transition cursor-pointer"
           >
-            Services Catalog ({services.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('staff')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl transition ${
-              activeTab === 'staff'
-                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/25'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
-          >
-            Staff & Payroll ({staffList.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('expenses')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl transition ${
-              activeTab === 'expenses'
-                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/25'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
-          >
-            Expenses & P&L ({expenses.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('audit')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl transition ${
-              activeTab === 'audit'
-                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/25'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
-          >
-            Deletion Audit Vault ({deletedCustomers.length})
+            Expenses ({expenses.length})
           </button>
         </div>
       </div>
@@ -378,7 +381,7 @@ export const SalonOwnerDashboard: React.FC = () => {
                   <Wallet className="w-6 h-6" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                       Monthly True Net Operating Profit (P&L)
                     </span>
@@ -386,18 +389,18 @@ export const SalonOwnerDashboard: React.FC = () => {
                       Live Formula
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-3 mt-1">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-1">
                     <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-['Outfit']">
                       ₹{summary?.net_profit !== undefined ? Number(summary.net_profit).toLocaleString() : '0'}
                     </span>
-                    <span className="text-xs text-[var(--text-muted)]">
+                    <span className="text-xs text-[var(--text-muted)] leading-relaxed">
                       = Billed Gross ₹{summary ? Number(summary.monthly_revenue).toLocaleString() : '0'} − (Payroll ₹{summary?.total_commissions ? Number(summary.total_commissions).toLocaleString() : '0'} + Expenses ₹{summary?.total_expenses ? Number(summary.total_expenses).toLocaleString() : '0'})
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => api.export.downloadBillsCsv()}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 text-xs font-bold text-[var(--text-main)] border border-[var(--bento-card-border)] shadow-sm transition cursor-pointer"
@@ -419,8 +422,8 @@ export const SalonOwnerDashboard: React.FC = () => {
           {/* Bento Row 2: Revenue Chart Visualizer & Key Metrics */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* Chart Widget */}
-            <div className="bento-card p-6 lg:col-span-2 flex flex-col justify-between">
-              <div className="flex items-center justify-between pb-4 border-b border-[var(--bento-card-border)]">
+            <div className="bento-card p-4 sm:p-6 lg:col-span-2 flex flex-col justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--bento-card-border)]">
                 <div>
                   <h3 className="text-lg font-bold text-[var(--text-main)] font-['Outfit'] flex items-center gap-2">
                     <BarChart3 className="w-5 h-5 text-sky-600 dark:text-sky-400" />
@@ -431,7 +434,7 @@ export const SalonOwnerDashboard: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl">
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl self-start sm:self-auto">
                   {(['week', 'month', 'year'] as const).map((period) => (
                     <button
                       key={period}
@@ -451,7 +454,7 @@ export const SalonOwnerDashboard: React.FC = () => {
               {/* Chart container */}
               <div className="h-64 w-full mt-4">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="skyGradient" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#0284c7" stopOpacity={0.35} />
@@ -754,7 +757,7 @@ export const SalonOwnerDashboard: React.FC = () => {
                     {payrollSummaries.map((p) => (
                       <tr key={p.stylist_id} className="hover:bg-slate-50 dark:hover:bg-white/[0.02] transition">
                         <td className="py-3.5 px-4 font-bold text-[var(--text-main)]">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <div className="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 font-bold flex items-center justify-center text-xs">
                               {p.stylist_name.charAt(0)}
                             </div>
@@ -1036,7 +1039,7 @@ export const SalonOwnerDashboard: React.FC = () => {
             </p>
 
             <form onSubmit={handleCreateService} className="mt-4 space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[var(--text-muted)]">Category *</label>
                   <select
@@ -1064,7 +1067,7 @@ export const SalonOwnerDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[var(--text-muted)]">Base Price (₹) *</label>
                   <input
@@ -1116,7 +1119,7 @@ export const SalonOwnerDashboard: React.FC = () => {
 
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                   {newService.options.map((opt, idx) => (
-                    <div key={idx} className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/70 dark:border-white/5">
+                    <div key={idx} className="flex flex-wrap sm:flex-nowrap items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/70 dark:border-white/5">
                       <input
                         type="text"
                         placeholder="Group (e.g. Shampoo Type)"
@@ -1126,7 +1129,7 @@ export const SalonOwnerDashboard: React.FC = () => {
                           updated[idx].group_name = e.target.value;
                           setNewService({ ...newService, options: updated });
                         }}
-                        className="w-1/3 px-2 py-1.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-xs text-[var(--text-main)] outline-none"
+                        className="w-full sm:w-1/3 px-2 py-1.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-xs text-[var(--text-main)] outline-none"
                       />
                       <input
                         type="text"
@@ -1137,26 +1140,28 @@ export const SalonOwnerDashboard: React.FC = () => {
                           updated[idx].option_name = e.target.value;
                           setNewService({ ...newService, options: updated });
                         }}
-                        className="w-1/3 px-2 py-1.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-xs text-[var(--text-main)] outline-none"
+                        className="w-full sm:w-1/3 px-2 py-1.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-xs text-[var(--text-main)] outline-none"
                       />
-                      <input
-                        type="number"
-                        placeholder="+₹"
-                        value={opt.extra_price}
-                        onChange={(e) => {
-                          const updated = [...newService.options];
-                          updated[idx].extra_price = Number(e.target.value);
-                          setNewService({ ...newService, options: updated });
-                        }}
-                        className="w-1/4 px-2 py-1.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-xs text-[var(--text-main)] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveOptionRow(idx)}
-                        className="p-1.5 text-rose-500 hover:text-rose-600 transition"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-2 w-full sm:w-1/3">
+                        <input
+                          type="number"
+                          placeholder="+₹"
+                          value={opt.extra_price}
+                          onChange={(e) => {
+                            const updated = [...newService.options];
+                            updated[idx].extra_price = Number(e.target.value);
+                            setNewService({ ...newService, options: updated });
+                          }}
+                          className="flex-1 px-2 py-1.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-xs text-[var(--text-main)] outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveOptionRow(idx)}
+                          className="p-1.5 text-rose-500 hover:text-rose-600 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1184,8 +1189,8 @@ export const SalonOwnerDashboard: React.FC = () => {
 
       {/* Add Staff Modal */}
       {showAddStaffModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-white/10 rounded-3xl p-6 shadow-2xl animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-md bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl animate-fade-in max-h-[90vh] overflow-y-auto">
             <h3 className="text-xl font-bold text-[var(--text-main)] font-['Outfit']">
               Register New Staff Member
             </h3>
@@ -1206,7 +1211,7 @@ export const SalonOwnerDashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[var(--text-muted)]">Staff Email *</label>
                   <input
@@ -1230,7 +1235,7 @@ export const SalonOwnerDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[var(--text-muted)]">Commission %</label>
                   <input
@@ -1275,8 +1280,8 @@ export const SalonOwnerDashboard: React.FC = () => {
 
       {/* Add Expense Modal (Phase 2 from EMS) */}
       {showAddExpenseModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-white/10 rounded-3xl p-6 shadow-2xl animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-md bg-white dark:bg-[#0c121e] border border-slate-200 dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl animate-fade-in max-h-[90vh] overflow-y-auto">
             <h3 className="text-xl font-bold text-[var(--text-main)] font-['Outfit']">
               Record Salon Operating Expense
             </h3>
@@ -1313,7 +1318,7 @@ export const SalonOwnerDashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-[var(--text-muted)]">Amount (₹) *</label>
                   <input
