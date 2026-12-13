@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, Building2, Plus, CreditCard, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
-import type { Tenant, NavSection } from '../types';
+import type { Tenant, NavSection, AppNotification } from '../types';
 import { api } from '../services/api';
 import { BentoCard } from '../components/bento/BentoCard';
 import { NotificationsSection } from '../components/notifications/NotificationsSection';
@@ -8,12 +8,18 @@ import { NotificationsSection } from '../components/notifications/NotificationsS
 interface SuperAdminDashboardProps {
   activeSection: NavSection;
   onSelectSection: (sec: NavSection) => void;
+  onOpenNotificationTarget?: (notif: AppNotification) => void;
+  inspectNotificationId?: number | null;
+  onClearInspectNotification?: () => void;
   onRefreshShellBadges?: () => void;
 }
 
 export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
   activeSection,
   onSelectSection,
+  onOpenNotificationTarget,
+  inspectNotificationId,
+  onClearInspectNotification,
   onRefreshShellBadges
 }) => {
   const [salons, setSalons] = useState<Tenant[]>([]);
@@ -88,6 +94,9 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
       <NotificationsSection
         role="SUPER_ADMIN"
         onNavigateSection={onSelectSection}
+        onOpenNotificationTarget={onOpenNotificationTarget}
+        initialNotificationId={inspectNotificationId}
+        onClearInitialNotification={onClearInspectNotification}
         onRefreshShellBadges={onRefreshShellBadges}
       />
     );
@@ -113,7 +122,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
 
         <button
           onClick={() => setShowAddModal(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-md shadow-sky-600/25 transition transform hover:-translate-y-0.5"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-md shadow-sky-600/25 transition transform hover:-translate-y-0.5 self-start md:self-auto"
         >
           <Plus className="w-4 h-4" />
           Provision New Salon
@@ -187,7 +196,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
       </div>
 
       {/* Salons Table */}
-      <div className="bento-card p-6">
+      <div className="bento-card p-4 sm:p-6">
         <div className="flex items-center justify-between pb-4 border-b border-[var(--bento-card-border)]">
           <h3 className="text-lg font-bold text-[var(--text-main)] font-['Outfit']">
             Tenant Salons Registry
@@ -209,7 +218,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
           </div>
         ) : (
           <div className="overflow-x-auto mt-4">
-            <table className="w-full text-left text-xs text-[var(--text-main)]">
+            <table className="w-full min-w-[680px] text-left text-xs text-[var(--text-main)]">
               <thead className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--bento-card-border)] bg-slate-50 dark:bg-white/[0.01]">
                 <tr>
                   <th className="py-3 px-4">Salon Name</th>

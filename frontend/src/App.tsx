@@ -10,6 +10,7 @@ import { RulesPage } from './pages/RulesPage';
 import { PublicVerifyInvoicePage } from './pages/PublicVerifyInvoicePage';
 import { ThemeProvider } from './context/ThemeContext';
 import { Sparkles, Shield, Crown, Scissors, ArrowRight } from 'lucide-react';
+import { resolveNotificationDestination } from './utils/navigation';
 
 const getDefaultSectionForRole = (role: Role): NavSection => {
   if (role === 'SUPER_ADMIN') return 'salons';
@@ -28,10 +29,12 @@ const AppContent: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
-  // Live Notification & Pre-Booking Shell Badges
+  // Live Notification & Pre-Booking Shell Badges + Deep-Link Target State
   const [unreadCount, setUnreadCount] = useState(0);
   const [upcomingBookingsCount, setUpcomingBookingsCount] = useState(0);
   const [recentNotifications, setRecentNotifications] = useState<AppNotification[]>([]);
+  const [inspectNotificationId, setInspectNotificationId] = useState<number | null>(null);
+  const [focusBookingId, setFocusBookingId] = useState<number | null>(null);
 
   // Check if navigating directly to verify an invoice via QR link (?invoice=...)
   const [verifyInvoiceNumber, setVerifyInvoiceNumber] = useState<string | null>(() => {
@@ -132,12 +135,36 @@ const AppContent: React.FC = () => {
     return () => clearInterval(timer);
   }, [token, refreshShellBadges]);
 
-  // Ensure staff can never view rules even if state lingered
+  // Sanitize activeSection whenever role changes
   useEffect(() => {
-    if (currentRole === 'STAFF' && activeSection === 'rules') {
-      setActiveSection('pos');
+    const resolved = resolveNotificationDestination(currentRole, activeSection);
+    if (resolved.section !== activeSection) {
+      setActiveSection(resolved.section);
     }
   }, [currentRole, activeSection]);
+
+  const handleInspectNotification = async (notif: AppNotification) => {
+    setInspectNotificationId(notif.id);
+    setActiveSection('notifications');
+  };
+
+  const handleOpenNotificationTarget = async (notif: AppNotification) => {
+    if (!notif.is_read) {
+      try {
+        await api.notifications.markRead(notif.id);
+        await refreshShellBadges();
+      } catch (err) {
+        console.warn('Could not mark notification read:', err);
+      }
+    }
+    const dest = resolveNotificationDestination(currentRole, notif.link_tab, notif.category);
+    if (dest.section === 'bookings' && notif.related_booking_id) {
+      setFocusBookingId(notif.related_booking_id);
+    } else {
+      setFocusBookingId(null);
+    }
+    setActiveSection(dest.section);
+  };
 
   if (verifyInvoiceNumber) {
     return (
@@ -182,16 +209,18 @@ const AppContent: React.FC = () => {
               activeSection={activeSection}
               onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
               onSelectSection={(sec) => setActiveSection(sec)}
+              onInspectNotification={handleInspectNotification}
+              onOpenNotificationTarget={handleOpenNotificationTarget}
               onLogout={handleLogout}
               unreadCount={unreadCount}
               recentNotifications={recentNotifications}
               onMarkAllRead={async () => {
-                await api.notifications.markAllRead();
-                await refreshShellBadges();
-              }}
-              onMarkOneRead={async (id) => {
-                await api.notifications.markRead(id);
-                await refreshShellBadges();
+                try {
+                  await api.notifications.markAllRead();
+                  await refreshShellBadges();
+                } catch (err) {
+                  console.warn('Mark all read failed:', err);
+                }
               }}
             />
 
@@ -204,6 +233,9 @@ const AppContent: React.FC = () => {
                     <SuperAdminDashboard
                       activeSection={activeSection}
                       onSelectSection={setActiveSection}
+                      onOpenNotificationTarget={handleOpenNotificationTarget}
+                      inspectNotificationId={inspectNotificationId}
+                      onClearInspectNotification={() => setInspectNotificationId(null)}
                       onRefreshShellBadges={() => refreshShellBadges()}
                     />
                   )}
@@ -211,6 +243,11 @@ const AppContent: React.FC = () => {
                     <SalonOwnerDashboard
                       activeSection={activeSection}
                       onSelectSection={setActiveSection}
+                      onOpenNotificationTarget={handleOpenNotificationTarget}
+                      inspectNotificationId={inspectNotificationId}
+                      onClearInspectNotification={() => setInspectNotificationId(null)}
+                      focusBookingId={focusBookingId}
+                      onClearFocusBooking={() => setFocusBookingId(null)}
                       onRefreshShellBadges={() => refreshShellBadges()}
                     />
                   )}
@@ -218,6 +255,11 @@ const AppContent: React.FC = () => {
                     <StaffPOSDashboard
                       activeSection={activeSection}
                       onSelectSection={setActiveSection}
+                      onOpenNotificationTarget={handleOpenNotificationTarget}
+                      inspectNotificationId={inspectNotificationId}
+                      onClearInspectNotification={() => setInspectNotificationId(null)}
+                      focusBookingId={focusBookingId}
+                      onClearFocusBooking={() => setFocusBookingId(null)}
                       onRefreshShellBadges={() => refreshShellBadges()}
                     />
                   )}
@@ -297,7 +339,7 @@ const AppContent: React.FC = () => {
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] text-center mb-3">
                   1-Click Instant Login (Credentials Ready)
                 </p>
-                <div className="grid grid-cols-3 gap-2 text-[11px]">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-[11px]">
                   <button
                     type="button"
                     onClick={() => handleSwitchPersona('SALON_OWNER')}

@@ -26,9 +26,12 @@ import type {
 } from '../../types';
 import { api } from '../../services/api';
 import { BentoCard } from '../bento/BentoCard';
+import { formatLocalDate } from '../../utils/navigation';
 
 interface PreBookingsSectionProps {
   role: Role;
+  focusBookingId?: number | null;
+  onClearFocusBooking?: () => void;
   onRefreshShellBadges?: () => void;
   onConvertToPOS?: (booking: PreBooking) => void;
 }
@@ -44,6 +47,8 @@ const STATUS_BADGE: Record<BookingStatus, string> = {
 
 export const PreBookingsSection: React.FC<PreBookingsSectionProps> = ({
   role,
+  focusBookingId,
+  onClearFocusBooking,
   onRefreshShellBadges,
   onConvertToPOS
 }) => {
@@ -67,7 +72,7 @@ export const PreBookingsSection: React.FC<PreBookingsSectionProps> = ({
     customer_phone: '',
     service_id: '',
     stylist_id: '',
-    booking_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+    booking_date: formatLocalDate(new Date(Date.now() + 86400000)),
     booking_time: '11:00',
     advance_paid: 0,
     status: 'CONFIRMED' as 'PENDING' | 'CONFIRMED',
@@ -116,6 +121,16 @@ export const PreBookingsSection: React.FC<PreBookingsSectionProps> = ({
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!focusBookingId) return;
+    setStatusFilter('ALL');
+    setSearchQuery('');
+    const el = document.getElementById(`booking-card-${focusBookingId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [focusBookingId, bookings.length]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -199,7 +214,7 @@ export const PreBookingsSection: React.FC<PreBookingsSectionProps> = ({
     window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = formatLocalDate();
 
   return (
     <div className="space-y-5">
@@ -346,12 +361,35 @@ export const PreBookingsSection: React.FC<PreBookingsSectionProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {bookings.map((bk) => (
+            {bookings.map((bk) => {
+              const isFocused = focusBookingId === bk.id;
+              return (
               <div
                 key={bk.id}
-                className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-[var(--bento-card-border)] hover:border-sky-500/40 transition flex flex-col justify-between gap-3"
+                id={`booking-card-${bk.id}`}
+                className={`p-4 rounded-2xl border transition flex flex-col justify-between gap-3 ${
+                  isFocused
+                    ? 'bg-sky-500/[0.08] border-sky-500 ring-2 ring-sky-500/40 shadow-lg'
+                    : 'bg-slate-50 dark:bg-white/[0.02] border-[var(--bento-card-border)] hover:border-sky-500/40'
+                }`}
               >
                 <div className="space-y-2">
+                  {isFocused && (
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-sky-500/20">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-300">
+                        Opened from Notification
+                      </span>
+                      {onClearFocusBooking && (
+                        <button
+                          type="button"
+                          onClick={onClearFocusBooking}
+                          className="text-[10px] font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                        >
+                          Clear highlight
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -497,7 +535,8 @@ export const PreBookingsSection: React.FC<PreBookingsSectionProps> = ({
                   </div>
                 </div>
               </div>
-            ))}
+            );
+            })}
           </div>
         )}
       </div>

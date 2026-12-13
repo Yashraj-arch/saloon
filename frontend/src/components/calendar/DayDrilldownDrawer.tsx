@@ -44,8 +44,8 @@ export const DayDrilldownDrawer: React.FC<DayDrilldownDrawerProps> = ({
               <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bento-pill-blue">
                 Day Revenue Drilldown
               </span>
-              <h2 className="text-2xl font-black text-[var(--text-main)] mt-1 font-['Outfit']">
-                {new Date(dateStr).toLocaleDateString('en-US', {
+              <h2 className="text-xl sm:text-2xl font-black text-[var(--text-main)] mt-1 font-['Outfit']">
+                {new Date(`${dateStr}T12:00:00`).toLocaleDateString('en-US', {
                   weekday: 'long',
                   year: 'numeric',
                   month: 'long',

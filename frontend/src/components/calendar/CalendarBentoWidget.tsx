@@ -144,7 +144,7 @@ export const CalendarBentoWidget: React.FC<CalendarBentoWidgetProps> = ({
       </div>
 
       {/* Month Metrics Header Banner */}
-      <div className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-sky-500/6 dark:bg-white/[0.03] border border-[var(--bento-card-border)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl bg-sky-500/6 dark:bg-white/[0.03] border border-[var(--bento-card-border)]">
         <div className="flex items-center gap-2 text-[var(--text-muted)]">
           <TrendingUp className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
           <span>Month Total: <strong className="text-[var(--text-main)] font-bold">₹{totalMonthRevenue.toLocaleString()}</strong></span>
@@ -155,7 +155,7 @@ export const CalendarBentoWidget: React.FC<CalendarBentoWidgetProps> = ({
       </div>
 
       {/* Weekday Labels */}
-      <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider py-1">
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider py-1">
         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
           <div key={d}>{d}</div>
         ))}

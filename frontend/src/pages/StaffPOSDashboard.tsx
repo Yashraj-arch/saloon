@@ -19,7 +19,7 @@ import {
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import QRCode from 'qrcode';
-import type { Customer, Service, Bill, SelectedOption, AttendanceRecord, NavSection, PreBooking } from '../types';
+import type { Customer, Service, Bill, SelectedOption, AttendanceRecord, NavSection, PreBooking, AppNotification } from '../types';
 import { api } from '../services/api';
 import { PreBookingsSection } from '../components/bookings/PreBookingsSection';
 import { NotificationsSection } from '../components/notifications/NotificationsSection';
@@ -27,12 +27,22 @@ import { NotificationsSection } from '../components/notifications/NotificationsS
 interface StaffPOSDashboardProps {
   activeSection: NavSection;
   onSelectSection: (sec: NavSection) => void;
+  onOpenNotificationTarget?: (notif: AppNotification) => void;
+  inspectNotificationId?: number | null;
+  onClearInspectNotification?: () => void;
+  focusBookingId?: number | null;
+  onClearFocusBooking?: () => void;
   onRefreshShellBadges?: () => void;
 }
 
 export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
   activeSection,
   onSelectSection,
+  onOpenNotificationTarget,
+  inspectNotificationId,
+  onClearInspectNotification,
+  focusBookingId,
+  onClearFocusBooking,
   onRefreshShellBadges
 }) => {
   const activeTab: 'pos' | 'customers' | 'history' =
@@ -408,6 +418,8 @@ export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
     return (
       <PreBookingsSection
         role="STAFF"
+        focusBookingId={focusBookingId}
+        onClearFocusBooking={onClearFocusBooking}
         onRefreshShellBadges={onRefreshShellBadges}
         onConvertToPOS={handleConvertBookingToPOS}
       />
@@ -419,6 +431,9 @@ export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
       <NotificationsSection
         role="STAFF"
         onNavigateSection={onSelectSection}
+        onOpenNotificationTarget={onOpenNotificationTarget}
+        initialNotificationId={inspectNotificationId}
+        onClearInitialNotification={onClearInspectNotification}
         onRefreshShellBadges={onRefreshShellBadges}
       />
     );
@@ -457,7 +472,7 @@ export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
               {attendanceRecord ? attendanceRecord.status.replace('_', ' ') : 'OFF DUTY'}
             </span>
 
-            <div className="flex items-center gap-1.5 ml-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:ml-2">
               {!attendanceRecord || attendanceRecord.status === 'OFF_DUTY' ? (
                 <button
                   type="button"
@@ -510,7 +525,7 @@ export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: Service Selection & Modifiers */}
           <div className="lg:col-span-2 space-y-4">
-            <div className="bento-card p-5">
+            <div className="bento-card p-4 sm:p-5">
               <div className="flex items-center justify-between pb-3 border-b border-[var(--bento-card-border)]">
                 <h3 className="text-sm font-bold text-[var(--text-main)] font-['Outfit'] flex items-center gap-2">
                   <ShoppingBag className="w-4 h-4 text-sky-600 dark:text-sky-400" />
@@ -557,7 +572,7 @@ export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
           </div>
 
           {/* Right: Cart & Checkout Drawer */}
-          <div className="bento-card p-5 flex flex-col justify-between h-full">
+          <div className="bento-card p-4 sm:p-5 flex flex-col justify-between h-full">
             <div>
               {/* Customer Selector */}
               <div className="pb-3 border-b border-[var(--bento-card-border)]">
@@ -741,7 +756,7 @@ export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
 
       {/* Customer CRM Tab */}
       {activeTab === 'customers' && (
-        <div className="bento-card p-6">
+        <div className="bento-card p-4 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--bento-card-border)]">
             <div>
               <h2 className="text-lg font-bold text-[var(--text-main)] font-['Outfit']">
@@ -775,7 +790,7 @@ export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
           </div>
 
           <div className="overflow-x-auto mt-4">
-            <table className="w-full text-left text-xs text-[var(--text-main)]">
+            <table className="w-full min-w-[640px] text-left text-xs text-[var(--text-main)]">
               <thead className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--bento-card-border)] bg-slate-50 dark:bg-white/[0.01]">
                 <tr>
                   <th className="py-3 px-4">Customer Name</th>
@@ -789,11 +804,13 @@ export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
               <tbody className="divide-y divide-[var(--bento-card-border)]">
                 {customers.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-white/[0.02] transition">
-                    <td className="py-3.5 px-4 font-bold text-[var(--text-main)] flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs font-bold border border-sky-500/20">
-                        {c.full_name.charAt(0)}
+                    <td className="py-3.5 px-4 font-bold text-[var(--text-main)]">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs font-bold border border-sky-500/20 flex-shrink-0">
+                          {c.full_name.charAt(0)}
+                        </div>
+                        <span>{c.full_name}</span>
                       </div>
-                      {c.full_name}
                     </td>
                     <td className="py-3.5 px-4 font-mono text-[var(--text-muted)]">{c.phone}</td>
                     <td className="py-3.5 px-4 text-[var(--text-muted)]">{c.email || '—'}</td>
@@ -822,7 +839,7 @@ export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
 
       {/* Recent Invoices Tab */}
       {activeTab === 'history' && (
-        <div className="bento-card p-6">
+        <div className="bento-card p-4 sm:p-6">
           <h2 className="text-lg font-bold text-[var(--text-main)] font-['Outfit'] pb-3 border-b border-[var(--bento-card-border)]">
             Recent Invoices Stream
           </h2>
@@ -1143,7 +1160,7 @@ export const StaffPOSDashboard: React.FC<StaffPOSDashboardProps> = ({
 
       {/* WhatsApp Custom Share Modal (Phase 2 - Zero External APIs) */}
       {showWhatsAppModal && receiptBill && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4 animate-fade-in font-sans">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4 animate-fade-in font-sans">
           <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-white/10 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/10">
               <div className="flex items-center gap-2.5">

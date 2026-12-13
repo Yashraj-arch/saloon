@@ -139,6 +139,7 @@ async def create_notification(
         )
 
     tenant_id = None if current_user.role == "SUPER_ADMIN" else current_user.tenant_id
+    clean_link = payload.link_tab.strip().lower() if payload.link_tab and payload.link_tab.strip() else None
     notif = Notification(
         tenant_id=tenant_id,
         target_role=payload.target_role.upper(),
@@ -146,7 +147,7 @@ async def create_notification(
         priority=payload.priority.upper(),
         title=sanitize_input(payload.title.strip()),
         message=sanitize_input(payload.message.strip()),
-        link_tab=payload.link_tab,
+        link_tab=sanitize_input(clean_link) if clean_link else None,
     )
     db.add(notif)
     await db.commit()

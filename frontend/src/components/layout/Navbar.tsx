@@ -10,10 +10,13 @@ import {
   Menu,
   Bell,
   CheckCheck,
-  ArrowRight
+  ArrowRight,
+  CalendarClock,
+  Receipt
 } from 'lucide-react';
 import type { Role, NavSection, AppNotification } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
+import { resolveNotificationDestination, formatRelativeTime } from '../../utils/navigation';
 
 interface NavbarProps {
   currentRole: Role;
@@ -22,11 +25,12 @@ interface NavbarProps {
   activeSection: NavSection;
   onOpenMobileSidebar: () => void;
   onSelectSection: (section: NavSection) => void;
+  onInspectNotification: (notif: AppNotification) => void;
+  onOpenNotificationTarget: (notif: AppNotification) => void;
   onLogout: () => void;
   unreadCount: number;
   recentNotifications: AppNotification[];
   onMarkAllRead: () => void;
-  onMarkOneRead: (id: number) => void;
 }
 
 const SECTION_LABELS: Record<NavSection, string> = {
@@ -51,11 +55,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeSection,
   onOpenMobileSidebar,
   onSelectSection,
+  onInspectNotification,
+  onOpenNotificationTarget,
   onLogout,
   unreadCount,
   recentNotifications,
-  onMarkAllRead,
-  onMarkOneRead
+  onMarkAllRead
 }) => {
   const { theme, toggleTheme } = useTheme();
   const [bellOpen, setBellOpen] = useState(false);
@@ -96,6 +101,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     );
   };
 
+  const renderCategoryIcon = (cat: string) => {
+    if (cat === 'BOOKING' || cat === 'REMINDER') {
+      return <CalendarClock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />;
+    }
+    if (cat === 'BILLING') {
+      return <Receipt className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />;
+    }
+    return <Sparkles className="w-3.5 h-3.5 text-amber-500" />;
+  };
+
   return (
     <header className="sticky top-0 z-30 w-full backdrop-blur-xl bg-[var(--nav-bg)] border-b border-[var(--bento-card-border)] transition-colors duration-300">
       <div className="px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
@@ -120,7 +135,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="text-base font-black tracking-tight text-[var(--text-main)] font-['Outfit'] block leading-none">
                 Lux
               </span>
-              <span className="text-[10px] text-[var(--text-muted)] font-medium truncate block max-w-[135px] sm:max-w-[220px]">
+              <span className="text-[10px] text-[var(--text-muted)] font-medium truncate block max-w-[145px] sm:max-w-[240px]">
                 {SECTION_LABELS[activeSection]}
               </span>
             </div>
@@ -139,7 +154,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Right: Role Badge + Notification Bell + Theme + Logout */}
-        <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
           <div className="hidden sm:block">{renderRoleBadge()}</div>
 
           {/* Notification Bell Popover */}
@@ -159,61 +174,103 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             {bellOpen && (
-              <div className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-16 sm:top-full sm:mt-2 sm:w-80 bg-white dark:bg-[#0c121e] border border-[var(--bento-card-border)] rounded-2xl shadow-2xl p-3.5 z-50">
+              <div className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-[68px] sm:top-full sm:mt-2 sm:w-96 bg-white dark:bg-[#0c121e] border border-[var(--bento-card-border)] rounded-2xl shadow-2xl p-3.5 z-50">
                 <div className="flex items-center justify-between pb-2.5 border-b border-[var(--bento-card-border)]">
                   <div>
                     <h4 className="text-xs font-extrabold text-[var(--text-main)] font-['Outfit']">
-                      Live Alerts ({unreadCount} unread)
+                      Notifications ({unreadCount} unread)
                     </h4>
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      Tap an alert to inspect or jump straight to its page
+                    </p>
                   </div>
                   {unreadCount > 0 && (
                     <button
                       type="button"
                       onClick={() => onMarkAllRead()}
-                      className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer flex-shrink-0"
                     >
                       <CheckCheck className="w-3.5 h-3.5" />
-                      Mark all read
+                      Mark all
                     </button>
                   )}
                 </div>
 
-                <div className="max-h-64 overflow-y-auto divide-y divide-[var(--bento-card-border)] my-1">
+                <div className="max-h-72 overflow-y-auto space-y-1.5 my-2 pr-0.5">
                   {recentNotifications.length === 0 ? (
-                    <p className="py-6 text-center text-xs text-[var(--text-muted)]">
-                      No notifications yet.
-                    </p>
+                    <div className="py-7 text-center space-y-1">
+                      <Bell className="w-6 h-6 mx-auto text-sky-500/50" />
+                      <p className="text-xs font-semibold text-[var(--text-main)]">All caught up!</p>
+                      <p className="text-[11px] text-[var(--text-muted)]">No notifications right now.</p>
+                    </div>
                   ) : (
-                    recentNotifications.slice(0, 5).map((n) => (
-                      <button
-                        key={n.id}
-                        type="button"
-                        onClick={() => {
-                          if (!n.is_read) onMarkOneRead(n.id);
-                          setBellOpen(false);
-                          if (n.link_tab) {
-                            onSelectSection(n.link_tab as NavSection);
-                          } else {
-                            onSelectSection('notifications');
-                          }
-                        }}
-                        className={`w-full text-left py-2.5 px-2 rounded-xl transition cursor-pointer ${
-                          n.is_read ? 'opacity-70 hover:opacity-100' : 'bg-sky-500/5 hover:bg-sky-500/10'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs font-bold text-[var(--text-main)] line-clamp-1">
-                            {n.title}
-                          </span>
-                          {!n.is_read && (
-                            <span className="w-2 h-2 rounded-full bg-sky-500 flex-shrink-0 mt-1" />
-                          )}
+                    recentNotifications.slice(0, 5).map((n) => {
+                      const dest = resolveNotificationDestination(currentRole, n.link_tab, n.category);
+                      return (
+                        <div
+                          key={n.id}
+                          className={`p-2.5 rounded-xl border transition ${
+                            n.is_read
+                              ? 'bg-slate-50/70 dark:bg-white/[0.02] border-[var(--bento-card-border)] opacity-80 hover:opacity-100'
+                              : 'bg-sky-500/[0.07] border-sky-500/25 shadow-xs'
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <div className="w-7 h-7 rounded-lg bg-white dark:bg-white/5 border border-[var(--bento-card-border)] flex items-center justify-center flex-shrink-0 mt-0.5">
+                              {renderCategoryIcon(n.category)}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBellOpen(false);
+                                onInspectNotification(n);
+                              }}
+                              className="flex-1 min-w-0 text-left cursor-pointer"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-[var(--text-main)] truncate">
+                                  {n.title}
+                                </span>
+                                <span className="text-[10px] text-[var(--text-subtle)] flex-shrink-0">
+                                  {formatRelativeTime(n.created_at)}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 mt-0.5 leading-snug">
+                                {n.message}
+                              </p>
+                            </button>
+                          </div>
+
+                          <div className="mt-2 pt-1.5 border-t border-[var(--bento-card-border)]/70 flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBellOpen(false);
+                                onInspectNotification(n);
+                              }}
+                              className="text-[10px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                            >
+                              View details
+                            </button>
+
+                            {dest.section !== 'notifications' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setBellOpen(false);
+                                  onOpenNotificationTarget(n);
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-600/12 hover:bg-sky-600 text-sky-700 dark:text-sky-300 hover:text-white text-[10px] font-bold transition cursor-pointer"
+                              >
+                                Go to {dest.label}
+                                <ArrowRight className="w-2.5 h-2.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 mt-0.5">
-                          {n.message}
-                        </p>
-                      </button>
-                    ))
+                      );
+                    })
                   )}
                 </div>
 
@@ -223,7 +280,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setBellOpen(false);
                     onSelectSection('notifications');
                   }}
-                  className="w-full mt-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-sm"
                 >
                   Open Notifications Center
                   <ArrowRight className="w-3.5 h-3.5" />

@@ -23,23 +23,34 @@ import {
   ResponsiveContainer
 } from 'recharts';
 
-import type { RevenueSummary, Service, User, Customer, Expense, StylistPayrollSummary, NavSection } from '../types';
+import type { RevenueSummary, Service, User, Customer, Expense, StylistPayrollSummary, NavSection, AppNotification } from '../types';
 import { api } from '../services/api';
 import { BentoCard } from '../components/bento/BentoCard';
 import { CalendarBentoWidget } from '../components/calendar/CalendarBentoWidget';
 import { DayDrilldownDrawer } from '../components/calendar/DayDrilldownDrawer';
 import { PreBookingsSection } from '../components/bookings/PreBookingsSection';
 import { NotificationsSection } from '../components/notifications/NotificationsSection';
+import { formatLocalDate } from '../utils/navigation';
 
 interface SalonOwnerDashboardProps {
   activeSection: NavSection;
   onSelectSection: (sec: NavSection) => void;
+  onOpenNotificationTarget?: (notif: AppNotification) => void;
+  inspectNotificationId?: number | null;
+  onClearInspectNotification?: () => void;
+  focusBookingId?: number | null;
+  onClearFocusBooking?: () => void;
   onRefreshShellBadges?: () => void;
 }
 
 export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
   activeSection,
   onSelectSection,
+  onOpenNotificationTarget,
+  inspectNotificationId,
+  onClearInspectNotification,
+  focusBookingId,
+  onClearFocusBooking,
   onRefreshShellBadges
 }) => {
   const [summary, setSummary] = useState<RevenueSummary | null>(null);
@@ -72,7 +83,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
     category: 'INVENTORY',
     title: '',
     amount: 1000,
-    incurred_date: new Date().toISOString().split('T')[0],
+    incurred_date: formatLocalDate(),
     notes: ''
   });
 
@@ -135,7 +146,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
         category: 'INVENTORY',
         title: '',
         amount: 1000,
-        incurred_date: new Date().toISOString().split('T')[0],
+        incurred_date: formatLocalDate(),
         notes: ''
       });
       loadData();
@@ -222,6 +233,8 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
     return (
       <PreBookingsSection
         role="SALON_OWNER"
+        focusBookingId={focusBookingId}
+        onClearFocusBooking={onClearFocusBooking}
         onRefreshShellBadges={onRefreshShellBadges}
       />
     );
@@ -232,6 +245,9 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
       <NotificationsSection
         role="SALON_OWNER"
         onNavigateSection={onSelectSection}
+        onOpenNotificationTarget={onOpenNotificationTarget}
+        initialNotificationId={inspectNotificationId}
+        onClearInitialNotification={onClearInspectNotification}
         onRefreshShellBadges={onRefreshShellBadges}
       />
     );
@@ -374,11 +390,11 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
           </div>
 
           {/* Phase 2: True Net Profit & Accounting CSV Ledger Controls */}
-          <div className="bento-card p-5 bg-gradient-to-r from-sky-500/5 via-emerald-500/5 to-transparent border border-sky-500/20">
+          <div className="bento-card p-4 sm:p-5 bg-gradient-to-r from-sky-500/5 via-emerald-500/5 to-transparent border border-sky-500/20">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-                  <Wallet className="w-6 h-6" />
+              <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
+                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold flex-shrink-0">
+                  <Wallet className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -500,7 +516,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
             </div>
 
             {/* Business Performance Highlights Tile */}
-            <div className="bento-card p-6 flex flex-col justify-between">
+            <div className="bento-card p-4 sm:p-6 flex flex-col justify-between">
               <div>
                 <h3 className="text-lg font-bold text-[var(--text-main)] font-['Outfit'] flex items-center gap-2">
                   <TrendingUp className="w-5 h-5 text-sky-600 dark:text-sky-400" />
@@ -584,7 +600,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
       {/* Services Catalog Tab */}
       {activeTab === 'services' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold text-[var(--text-main)] font-['Outfit']">
                 Services
@@ -592,7 +608,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
             </div>
             <button
               onClick={() => setShowAddServiceModal(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-md shadow-sky-600/25 transition"
+              className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-md shadow-sky-600/25 transition self-start sm:self-auto"
             >
               <Plus className="w-4 h-4" />
               Add New Service
@@ -667,7 +683,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
       {/* Staff Management Tab */}
       {activeTab === 'staff' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold text-[var(--text-main)] font-['Outfit']">
                 Salon Staff & Stylist Team
@@ -678,7 +694,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
             </div>
             <button
               onClick={() => setShowAddStaffModal(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-md shadow-sky-600/25 transition"
+              className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-md shadow-sky-600/25 transition self-start sm:self-auto"
             >
               <UserPlus className="w-4 h-4" />
               Add Staff Member
@@ -720,7 +736,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
           </div>
 
           {/* Stylist Monthly Commission & Payroll Ledger (Phase 2 from EMS) */}
-          <div className="bento-card p-6 mt-6">
+          <div className="bento-card p-4 sm:p-6 mt-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[var(--bento-card-border)] gap-2">
               <div>
                 <h3 className="text-lg font-bold text-[var(--text-main)] font-['Outfit'] flex items-center gap-2">
@@ -742,7 +758,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
               </div>
             ) : (
               <div className="overflow-x-auto mt-4">
-                <table className="w-full text-left text-xs text-[var(--text-main)]">
+                <table className="w-full min-w-[620px] text-left text-xs text-[var(--text-main)]">
                   <thead className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--bento-card-border)] bg-slate-50 dark:bg-white/[0.01]">
                     <tr>
                       <th className="py-3 px-4">Specialist / Stylist</th>
@@ -819,7 +835,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
                 Track operational costs (Rent, Utilities, Inventory, Maintenance) to compute True Net Operating Profit.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => api.export.downloadPnlCsv()}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-[var(--text-main)] font-bold text-xs border border-[var(--bento-card-border)] transition cursor-pointer"
@@ -885,8 +901,8 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
           </div>
 
           {/* Expenses Table */}
-          <div className="bento-card p-6">
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--bento-card-border)]">
+          <div className="bento-card p-4 sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[var(--bento-card-border)]">
               <h3 className="text-sm font-bold text-[var(--text-main)] uppercase tracking-wider">
                 Logged Expense Vouchers
               </h3>
@@ -901,7 +917,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
               </div>
             ) : (
               <div className="overflow-x-auto mt-4">
-                <table className="w-full text-left text-xs text-[var(--text-main)]">
+                <table className="w-full min-w-[620px] text-left text-xs text-[var(--text-main)]">
                   <thead className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--bento-card-border)] bg-slate-50 dark:bg-white/[0.01]">
                     <tr>
                       <th className="py-3 px-4">Incurred Date</th>
@@ -959,8 +975,8 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
 
       {/* Soft-Deleted Customer Audit Vault Tab */}
       {activeTab === 'audit' && (
-        <div className="bento-card p-6">
-          <div className="flex items-center justify-between pb-4 border-b border-[var(--bento-card-border)]">
+        <div className="bento-card p-4 sm:p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[var(--bento-card-border)]">
             <div>
               <h2 className="text-xl font-bold text-[var(--text-main)] font-['Outfit'] flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-sky-600 dark:text-sky-400" />
@@ -981,7 +997,7 @@ export const SalonOwnerDashboard: React.FC<SalonOwnerDashboardProps> = ({
             </div>
           ) : (
             <div className="overflow-x-auto mt-4">
-              <table className="w-full text-left text-xs text-[var(--text-main)]">
+              <table className="w-full min-w-[640px] text-left text-xs text-[var(--text-main)]">
                 <thead className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--bento-card-border)] bg-slate-50 dark:bg-white/[0.01]">
                   <tr>
                     <th className="py-3 px-4">Customer Name</th>
